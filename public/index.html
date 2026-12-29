@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sudoku Sprint</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Sudoku <span>Sprint</span></h1>
+    <span id="conn" role="status">Connecting…</span>
+  </header>
+  <p id="toast" role="alert" hidden></p>
+
+  <main>
+    <section id="home" class="card" hidden>
+      <label class="field">Your name <input id="name" maxlength="16" autocomplete="nickname" placeholder="Guest"></label>
+      <div class="field">Level
+        <div class="seg" data-pick="difficulty">
+          <button data-value="easy">Easy</button><button data-value="medium">Medium</button><button data-value="hard">Hard</button>
+        </div>
+      </div>
+      <div class="field">Mode
+        <div class="seg" data-pick="mode">
+          <button data-value="timed">Timed</button><button data-value="steps">Steps</button>
+        </div>
+        <small class="mode-help"></small>
+      </div>
+      <button id="solo" class="primary">Single player</button>
+      <button id="daily" class="primary alt">Daily challenge</button>
+      <small id="daily-date"></small>
+      <hr>
+      <button id="create">Create a room</button>
+      <form id="join-form" class="row">
+        <input id="code" maxlength="6" placeholder="Room code" autocapitalize="characters" autocomplete="off" aria-label="Room code">
+        <button>Join</button>
+      </form>
+      <button id="show-board" class="link">Leaderboards</button>
+    </section>
+
+    <section id="game" hidden>
+      <div class="stats card">
+        <div><small id="level"></small><strong id="clock">0:00</strong></div>
+        <div><small>Steps</small><strong id="steps">0</strong></div>
+      </div>
+      <div class="board-wrap">
+        <div id="grid" role="grid" aria-label="Sudoku board"></div>
+        <div id="countdown" hidden></div>
+      </div>
+      <div id="pad"></div>
+      <div class="row">
+        <button id="erase">Erase</button>
+        <button id="notes" aria-pressed="false">Notes: off</button>
+        <button id="giveup" class="danger">Give up</button>
+      </div>
+      <ul id="rivals" class="card" hidden></ul>
+    </section>
+
+    <section id="room" class="card" hidden>
+      <h2>Room <span id="room-code"></span></h2>
+      <p id="room-status"></p>
+      <ol id="players"></ol>
+      <div id="host-controls">
+        <div class="seg" data-pick="difficulty">
+          <button data-value="easy">Easy</button><button data-value="medium">Medium</button><button data-value="hard">Hard</button>
+        </div>
+        <div class="seg" data-pick="mode">
+          <button data-value="timed">Timed</button><button data-value="steps">Steps</button>
+        </div>
+        <button id="start" class="primary">Start</button>
+      </div>
+      <button class="leave">Leave room</button>
+    </section>
+
+    <section id="result" class="card" hidden>
+      <h2 id="result-title"></h2>
+      <p id="result-detail"></p>
+      <h3 id="result-board-title"></h3>
+      <ol id="result-board" class="rows"></ol>
+      <button id="again" class="primary"></button>
+      <button class="leave">Home</button>
+    </section>
+
+    <section id="boards" class="card" hidden>
+      <h2>Leaderboards</h2>
+      <div class="seg" data-pick="scope">
+        <button data-value="all">All time</button><button data-value="daily">Today's daily</button>
+      </div>
+      <div class="seg" data-pick="difficulty">
+        <button data-value="easy">Easy</button><button data-value="medium">Medium</button><button data-value="hard">Hard</button>
+      </div>
+      <div class="seg" data-pick="mode">
+        <button data-value="timed">Timed</button><button data-value="steps">Steps</button>
+      </div>
+      <ol id="board-rows" class="rows"></ol>
+      <button class="leave">Home</button>
+    </section>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

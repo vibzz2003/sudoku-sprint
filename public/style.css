@@ -1,0 +1,86 @@
+:root {
+  --bg: #eef1fb; --card: #fff; --text: #1b1d33; --muted: #62658a; --line: #c5c9e4;
+  --accent: #4b47d6; --alt: #0f8a6c; --bad: #c62848; --hi: #e2e1fb; --given: #f0f1f8;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101120; --card: #1b1d31; --text: #eef0ff; --muted: #a2a5c8; --line: #3a3d5e;
+    --accent: #8f8bff; --alt: #36c6a0; --bad: #ff6b85; --hi: #33335c; --given: #24263f;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body {
+  font-family: 'Avenir Next', system-ui, sans-serif;
+  background: var(--bg); color: var(--text);
+  display: flex; flex-direction: column; align-items: center; padding: 12px 12px 32px;
+}
+header, main { width: 100%; max-width: 420px; }
+header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+h1 { font-size: 1.4rem; }
+h1 span { color: var(--accent); }
+#conn { font-size: 0.8rem; color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--card); border-radius: 16px; padding: 16px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.08); }
+button, input {
+  font: inherit; color: inherit; border: 1px solid var(--line); background: var(--card);
+  border-radius: 10px; padding: 10px 14px;
+}
+button { cursor: pointer; font-weight: 600; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.primary.alt { background: var(--alt); border-color: var(--alt); }
+.danger { color: var(--bad); }
+.link { border: 0; background: none; color: var(--accent); }
+.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; min-width: 0; }
+.seg { display: flex; gap: 6px; }
+.seg button { flex: 1; padding: 8px 4px; }
+.seg button[aria-pressed='true'] { background: var(--hi); border-color: var(--accent); }
+small { color: var(--muted); font-weight: 400; }
+hr { border: 0; border-top: 1px solid var(--line); }
+#host-controls { display: flex; flex-direction: column; gap: 8px; }
+#toast { background: var(--bad); color: #fff; padding: 8px 14px; border-radius: 10px; margin-bottom: 8px; }
+
+.stats { display: flex; justify-content: space-around; text-align: center; padding: 8px; }
+.stats div { display: flex; flex-direction: column; }
+.stats strong { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.board-wrap { position: relative; }
+#grid {
+  display: grid; grid-template-columns: repeat(6, 1fr);
+  border: 3px solid var(--text); border-radius: 8px; overflow: hidden; background: var(--card);
+}
+#grid button {
+  aspect-ratio: 1; padding: 0; border: 0; border-radius: 0;
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  font-size: 1.7rem; color: var(--accent); position: relative;
+}
+#grid button:nth-child(3n):not(:nth-child(6n)) { border-right: 3px solid var(--text); }
+#grid button:nth-child(n+7):nth-child(-n+12), #grid button:nth-child(n+19):nth-child(-n+24) { border-bottom: 3px solid var(--text); }
+#grid button.given { color: var(--text); background: var(--given); font-weight: 800; }
+#grid button.peer { background: var(--hi); }
+#grid button.same { box-shadow: inset 0 0 0 2px var(--accent); }
+#grid button.selected { background: var(--accent); color: #fff; }
+#grid button.conflict { color: var(--bad); text-decoration: underline; }
+#grid button.selected.conflict { background: var(--bad); color: #fff; }
+#grid .pencil {
+  display: grid; grid-template-columns: repeat(3, 1fr); position: absolute; inset: 2px;
+  align-items: center; font-size: 0.7rem; font-weight: 400; color: var(--muted);
+}
+#grid .selected .pencil { color: #fff; }
+#countdown {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: 8px;
+  background: var(--card); font-size: 4rem; font-weight: 800; color: var(--accent);
+}
+#pad { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+#pad button { font-size: 1.4rem; padding: 10px 0; }
+
+ul, ol { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 8px; }
+li.you { background: var(--hi); font-weight: 700; }
+li span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+#room-code { letter-spacing: 3px; color: var(--accent); }
