@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { createApp } from '../server/app.js';
-import { countSolutions } from '../server/puzzle.js';
+import { PEERS } from '../server/puzzle.js';
 
 let app;
 let url;
@@ -37,31 +37,30 @@ async function player(name) {
 
 function solve(givens) {
   const grid = [...givens];
+  const peers = PEERS[grid.length === 36 ? 6 : 9];
+  const size = Math.sqrt(grid.length);
   const step = (i) => {
-    if (i === 36) return true;
+    if (i === grid.length) return true;
     if (grid[i]) return step(i + 1);
-    for (let v = 1; v <= 6; v++) {
+    for (let v = 1; v <= size; v++) {
+      if (peers[i].some((j) => grid[j] === v)) continue;
       grid[i] = v;
-      // A dead end shows up as zero solutions.
-      if (valid(grid, i) && countSolutions([...grid]) === 1 && step(i + 1)) return true;
+      if (step(i + 1)) return true;
+      grid[i] = 0;
     }
-    grid[i] = 0;
     return false;
   };
-  const valid = (g, i) =>
-    g.every((v, j) => j === i || v !== g[i] ||
-      !(Math.floor(i / 6) === Math.floor(j / 6) || i % 6 === j % 6 ||
-        (Math.floor(i / 12) === Math.floor(j / 12) && Math.floor((i % 6) / 3) === Math.floor((j % 6) / 3))));
   step(0);
   return grid;
 }
 
 async function fill(p, givens) {
   const solution = solve(givens);
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < givens.length; i++) {
     if (givens[i]) continue;
     p.send({ type: 'move', cell: i, value: solution[i], seq: i });
     await p.next('progress');
+    if (givens.length > 36) await new Promise((r) => setTimeout(r, 40));
   }
 }
 
@@ -111,4 +110,18 @@ test('room: join by code, race, fastest wins', async () => {
   await fill(host, g1.givens);
   const over = await host.next('room', (r) => r.phase === 'over');
   assert.deepEqual(over.players.map((p) => p.name), ['Guest', 'Host']);
+});
+
+test('9x9 time + steps: scored, and kept apart from other boards', async () => {
+  const p = await player('Nine');
+  p.send({ type: 'play', kind: 'solo', size: 9, difficulty: 'easy', mode: 'combo', name: 'Nine' });
+  const game = await p.next('game');
+  assert.equal(game.givens.length, 81);
+  assert.equal(game.limitMs, 300_000);
+  await fill(p, game.givens);
+  const result = await p.next('result');
+  assert.ok(result.score > 900 && result.score <= 1000);
+  assert.equal(result.board.rows[0].score, result.score);
+  p.send({ type: 'board', size: 6, difficulty: 'easy', mode: 'combo' });
+  assert.deepEqual((await p.next('board')).rows, []);
 });

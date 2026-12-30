@@ -1,17 +1,25 @@
-// 6x6 sudoku: boxes are 2 rows x 3 columns. A grid is 36 numbers, 0 = empty.
+// Sudoku in two sizes: 6x6 (boxes 2 rows x 3 columns) and 9x9. A grid is size*size numbers, 0 = empty.
 import { createHash, randomInt } from 'node:crypto';
 
-export const SIZE = 6;
-export const CELLS = 36;
-export const DIFFICULTIES = { easy: 22, medium: 16, hard: 10 }; // target number of givens
+export const SIZES = [6, 9];
+export const DIFFICULTIES = ['easy', 'medium', 'hard'];
+// Target number of givens. A puzzle may keep a few more if removing them would allow a second solution.
+export const GIVENS = {
+  6: { easy: 22, medium: 16, hard: 10 },
+  9: { easy: 40, medium: 32, hard: 26 }
+};
 
-const boxOf = (i) => Math.floor(Math.floor(i / 6) / 2) * 2 + Math.floor((i % 6) / 3);
+const layout = (size) => {
+  const [rows, cols] = size === 6 ? [2, 3] : [3, 3];
+  const row = (i) => Math.floor(i / size);
+  const col = (i) => i % size;
+  const box = (i) => Math.floor(row(i) / rows) * rows + Math.floor(col(i) / cols);
+  const cells = [...Array(size * size).keys()];
+  return cells.map((i) => cells.filter((j) => j !== i && (row(i) === row(j) || col(i) === col(j) || box(i) === box(j))));
+};
 
-export const PEERS = Array.from({ length: CELLS }, (_, i) =>
-  Array.from({ length: CELLS }, (_, j) => j).filter(
-    (j) => j !== i && (Math.floor(i / 6) === Math.floor(j / 6) || i % 6 === j % 6 || boxOf(i) === boxOf(j))
-  )
-);
+export const PEERS = { 6: layout(6), 9: layout(9) };
+const sizeOf = (grid) => (grid.length === 36 ? 6 : 9);
 
 /** Repeatable random integers in [0, n) from a text seed. */
 export function seeded(seed) {
@@ -27,15 +35,19 @@ function shuffle(list, rand) {
   return list;
 }
 
-const candidates = (grid, i) => [1, 2, 3, 4, 5, 6].filter((v) => PEERS[i].every((p) => grid[p] !== v));
-
 /** The empty cell with the fewest options, or null when the grid is full. */
 function tightest(grid) {
+  const size = sizeOf(grid);
+  const peers = PEERS[size];
   let best = null;
-  for (let i = 0; i < CELLS; i++) {
+  for (let i = 0; i < grid.length; i++) {
     if (grid[i]) continue;
-    const options = candidates(grid, i);
+    let used = 0;
+    for (const p of peers[i]) used |= 1 << grid[p];
+    const options = [];
+    for (let v = 1; v <= size; v++) if (!(used & (1 << v))) options.push(v);
     if (!best || options.length < best.options.length) best = { i, options };
+    if (options.length < 2) break;
   }
   return best;
 }
@@ -65,16 +77,16 @@ function fill(grid, rand) {
 }
 
 /** A puzzle with exactly one solution. */
-export function generate(difficulty, rand = randomInt) {
-  const solution = new Array(CELLS).fill(0);
+export function generate(size, difficulty, rand = randomInt) {
+  const solution = new Array(size * size).fill(0);
   fill(solution, rand);
   const givens = [...solution];
-  let count = CELLS;
-  for (const i of shuffle([...Array(CELLS).keys()], rand)) {
-    if (count <= DIFFICULTIES[difficulty]) break;
+  let count = givens.length;
+  for (const i of shuffle([...givens.keys()], rand)) {
+    if (count <= GIVENS[size][difficulty]) break;
     givens[i] = 0;
     if (countSolutions([...givens]) === 1) count--;
     else givens[i] = solution[i];
   }
-  return { givens, solution };
+  return { size, givens, solution };
 }

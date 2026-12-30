@@ -1,30 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generate, countSolutions, seeded, PEERS, DIFFICULTIES } from '../server/puzzle.js';
-import { Attempt, compare } from '../server/game.js';
+import { generate, countSolutions, seeded, PEERS, DIFFICULTIES, SIZES } from '../server/puzzle.js';
+import { Attempt, compare, comboScore } from '../server/game.js';
 
-test('puzzles are valid, uniquely solvable and harder per level', () => {
-  const givens = {};
-  for (const level of Object.keys(DIFFICULTIES)) {
-    givens[level] = 0;
-    for (let n = 0; n < 50; n++) {
-      const p = generate(level);
-      assert.equal(countSolutions([...p.givens]), 1);
-      p.solution.forEach((v, i) => assert.ok(PEERS[i].every((j) => p.solution[j] !== v)));
-      p.givens.forEach((v, i) => assert.ok(!v || v === p.solution[i]));
-      givens[level] += p.givens.filter(Boolean).length;
+test('puzzles of both sizes are valid, uniquely solvable and harder per level', () => {
+  for (const size of SIZES) {
+    const givens = {};
+    for (const level of DIFFICULTIES) {
+      givens[level] = 0;
+      for (let n = 0; n < (size === 6 ? 50 : 10); n++) {
+        const p = generate(size, level);
+        assert.equal(p.givens.length, size * size);
+        assert.equal(countSolutions([...p.givens]), 1);
+        p.solution.forEach((v, i) => assert.ok(v >= 1 && v <= size && PEERS[size][i].every((j) => p.solution[j] !== v)));
+        p.givens.forEach((v, i) => assert.ok(!v || v === p.solution[i]));
+        givens[level] += p.givens.filter(Boolean).length;
+      }
     }
+    assert.ok(givens.easy > givens.medium && givens.medium > givens.hard);
   }
-  assert.ok(givens.easy > givens.medium && givens.medium > givens.hard);
 });
 
 test('the same seed gives the same puzzle', () => {
-  assert.deepEqual(generate('hard', seeded('a')), generate('hard', seeded('a')));
-  assert.notDeepEqual(generate('hard', seeded('a')), generate('hard', seeded('b')));
+  assert.deepEqual(generate(9, 'hard', seeded('a')), generate(9, 'hard', seeded('a')));
+  assert.notDeepEqual(generate(9, 'hard', seeded('a')), generate(9, 'hard', seeded('b')));
+});
+
+test('time + steps score weighs both equally', () => {
+  assert.equal(comboScore(0, 14, 14), 1000);
+  assert.equal(comboScore(150_000, 14, 14), 750);
+  assert.equal(comboScore(0, 28, 14), 750);
+  assert.equal(comboScore(300_000, 14, 14), 500);
+  const fastSloppy = { status: 'solved', ms: 30_000, score: comboScore(30_000, 28, 14) };
+  const slowClean = { status: 'solved', ms: 90_000, score: comboScore(90_000, 14, 14) };
+  assert.deepEqual([fastSloppy, slowClean].sort(compare('combo')), [slowClean, fastSloppy]);
 });
 
 test('attempt counts steps, protects givens and detects the solve', () => {
-  const p = generate('easy', seeded('x'));
+  const p = generate(6, 'easy', seeded('x'));
   const a = new Attempt(p, 1000);
   const given = p.givens.findIndex(Boolean);
   const empty = p.givens.flatMap((v, i) => (v ? [] : [i]));

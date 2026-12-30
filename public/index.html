@@ -16,6 +16,11 @@
   <main>
     <section id="home" class="card" hidden>
       <label class="field">Your name <input id="name" maxlength="16" autocomplete="nickname" placeholder="Guest"></label>
+      <div class="field">Board
+        <div class="seg" data-pick="size">
+          <button data-value="6">6×6</button><button data-value="9">9×9</button>
+        </div>
+      </div>
       <div class="field">Level
         <div class="seg" data-pick="difficulty">
           <button data-value="easy">Easy</button><button data-value="medium">Medium</button><button data-value="hard">Hard</button>
@@ -23,7 +28,7 @@
       </div>
       <div class="field">Mode
         <div class="seg" data-pick="mode">
-          <button data-value="timed">Timed</button><button data-value="steps">Steps</button>
+          <button data-value="timed">Timed</button><button data-value="steps">Steps</button><button data-value="combo">Time + Steps</button>
         </div>
         <small class="mode-help"></small>
       </div>
@@ -43,6 +48,7 @@
       <div class="stats card">
         <div><small id="level"></small><strong id="clock">0:00</strong></div>
         <div><small>Steps</small><strong id="steps">0</strong></div>
+        <div id="score-box" hidden><small>Score</small><strong id="score">1000</strong></div>
       </div>
       <div class="board-wrap">
         <div id="grid" role="grid" aria-label="Sudoku board"></div>
@@ -50,6 +56,7 @@
       </div>
       <div id="pad"></div>
       <div class="row">
+        <button id="undo">Undo</button>
         <button id="erase">Erase</button>
         <button id="notes" aria-pressed="false">Notes: off</button>
         <button id="giveup" class="danger">Give up</button>
@@ -59,14 +66,18 @@
 
     <section id="room" class="card" hidden>
       <h2>Room <span id="room-code"></span></h2>
+      <button id="invite">Copy invite link</button>
       <p id="room-status"></p>
       <ol id="players"></ol>
       <div id="host-controls">
+        <div class="seg" data-pick="size">
+          <button data-value="6">6×6</button><button data-value="9">9×9</button>
+        </div>
         <div class="seg" data-pick="difficulty">
           <button data-value="easy">Easy</button><button data-value="medium">Medium</button><button data-value="hard">Hard</button>
         </div>
         <div class="seg" data-pick="mode">
-          <button data-value="timed">Timed</button><button data-value="steps">Steps</button>
+          <button data-value="timed">Timed</button><button data-value="steps">Steps</button><button data-value="combo">Time + Steps</button>
         </div>
         <button id="start" class="primary">Start</button>
       </div>
@@ -87,11 +98,14 @@
       <div class="seg" data-pick="scope">
         <button data-value="all">All time</button><button data-value="daily">Today's daily</button>
       </div>
+      <div class="seg" data-pick="size">
+        <button data-value="6">6×6</button><button data-value="9">9×9</button>
+      </div>
       <div class="seg" data-pick="difficulty">
         <button data-value="easy">Easy</button><button data-value="medium">Medium</button><button data-value="hard">Hard</button>
       </div>
       <div class="seg" data-pick="mode">
-        <button data-value="timed">Timed</button><button data-value="steps">Steps</button>
+        <button data-value="timed">Timed</button><button data-value="steps">Steps</button><button data-value="combo">Time + Steps</button>
       </div>
       <ol id="board-rows" class="rows"></ol>
       <button class="leave">Home</button>

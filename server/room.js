@@ -1,13 +1,14 @@
 // A room of players racing on the same puzzle. Phases: lobby -> playing -> over.
-import { generate, DIFFICULTIES } from './puzzle.js';
-import { Attempt, compare, LIMITS, MODES } from './game.js';
+import { generate, DIFFICULTIES, SIZES } from './puzzle.js';
+import { Attempt, compare, limitMs, MODES } from './game.js';
 
 export const MAX_PLAYERS = 8;
 
 export class Room {
-  constructor(code, { difficulty, mode, countdownMs, graceMs, onSolved, onEmpty }) {
+  constructor(code, { size, difficulty, mode, countdownMs, graceMs, onSolved, onEmpty }) {
     this.code = code;
-    this.difficulty = difficulty in DIFFICULTIES ? difficulty : 'easy';
+    this.size = SIZES.includes(size) ? size : 6;
+    this.difficulty = DIFFICULTIES.includes(difficulty) ? difficulty : 'easy';
     this.mode = MODES.includes(mode) ? mode : 'timed';
     this.options = { countdownMs, graceMs, onSolved, onEmpty };
     this.phase = 'lobby';
@@ -25,9 +26,10 @@ export class Room {
     return true;
   }
 
-  configure(guestId, difficulty, mode) {
+  configure(guestId, { size, difficulty, mode }) {
     if (guestId !== this.host || this.phase === 'playing') return;
-    if (difficulty in DIFFICULTIES) this.difficulty = difficulty;
+    if (SIZES.includes(size)) this.size = size;
+    if (DIFFICULTIES.includes(difficulty)) this.difficulty = difficulty;
     if (MODES.includes(mode)) this.mode = mode;
     this.broadcast();
   }
@@ -35,12 +37,12 @@ export class Room {
   start(guestId) {
     if (guestId !== this.host || this.phase === 'playing') return 'Only the host can start.';
     if (this.members.size < 2) return 'Waiting for at least one more player.';
-    const puzzle = generate(this.difficulty);
+    const puzzle = generate(this.size, this.difficulty);
     const startAt = Date.now() + this.options.countdownMs;
     this.phase = 'playing';
     this.results = [];
-    for (const m of this.members.values()) m.attempt = new Attempt(puzzle, startAt);
-    this.timer = setTimeout(() => this.finish(), this.options.countdownMs + LIMITS[this.mode][this.difficulty]);
+    for (const m of this.members.values()) m.attempt = new Attempt(puzzle, startAt, this.mode);
+    this.timer = setTimeout(() => this.finish(), this.options.countdownMs + limitMs(this.mode, this.size, this.difficulty));
     for (const m of this.members.values()) this.sendGame(m);
     this.broadcast();
     return null;
@@ -52,6 +54,7 @@ export class Room {
     member.send({
       type: 'game',
       kind: 'room',
+      size: this.size,
       difficulty: this.difficulty,
       mode: this.mode,
       givens: a.puzzle.givens,
@@ -60,7 +63,7 @@ export class Room {
       status: a.status,
       startsInMs: Math.max(0, a.startAt - Date.now()),
       elapsedMs: Math.max(0, Date.now() - a.startAt),
-      limitMs: LIMITS[this.mode][this.difficulty]
+      limitMs: limitMs(this.mode, this.size, this.difficulty)
     });
   }
 
@@ -142,9 +145,10 @@ export class Room {
       name,
       status: a?.status ?? 'waiting',
       filled: a?.filled ?? 0,
-      total: a ? a.puzzle.givens.filter((v) => !v).length : 0,
+      total: a?.blanks ?? 0,
       steps: a?.steps ?? 0,
-      ms: a?.ms ?? null
+      ms: a?.ms ?? null,
+      score: a?.score ?? null
     }));
     return this.phase === 'lobby' ? rows : rows.sort(compare(this.mode));
   }
@@ -156,6 +160,7 @@ export class Room {
         type: 'room',
         code: this.code,
         phase: this.phase,
+        size: this.size,
         difficulty: this.difficulty,
         mode: this.mode,
         isHost: me.id === this.host,

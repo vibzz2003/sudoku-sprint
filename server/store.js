@@ -9,8 +9,8 @@ const DAYS_KEPT = 30;
 export class Store {
   constructor(file = null) {
     this.file = file;
-    this.boards = {}; // "scope|difficulty|mode" -> [{ id, name, ms, steps, at }]
-    this.attempts = {}; // "date|difficulty|guestId" -> true
+    this.boards = {}; // "scope|size|difficulty|mode" -> [{ id, name, ms, steps, score, at }]
+    this.attempts = {}; // "date|size|difficulty|guestId" -> true
     if (!file) return;
     try {
       const saved = JSON.parse(readFileSync(file, 'utf8'));
@@ -22,8 +22,8 @@ export class Store {
   }
 
   /** Marks a daily puzzle as tried. Returns true the first time only. */
-  claimDaily(date, difficulty, guestId) {
-    const key = `${date}|${difficulty}|${guestId}`;
+  claimDaily(date, { size, difficulty }, guestId) {
+    const key = `${date}|${size}|${difficulty}|${guestId}`;
     if (this.attempts[key]) return false;
     this.attempts[key] = true;
     this.save();
@@ -31,8 +31,8 @@ export class Store {
   }
 
   /** Keeps each player's best result on a board. */
-  record(scope, difficulty, mode, entry) {
-    const key = `${scope}|${difficulty}|${mode}`;
+  record(scope, { size, difficulty, mode }, entry) {
+    const key = `${scope}|${size}|${difficulty}|${mode}`;
     const order = compare(mode);
     const solved = (e) => ({ ...e, status: 'solved' });
     const board = this.boards[key] ?? [];
@@ -48,10 +48,10 @@ export class Store {
   }
 
   /** Top rows, plus the asking player's own row if it is further down. */
-  leaderboard(scope, difficulty, mode, guestId, limit = 10) {
-    const board = this.boards[`${scope}|${difficulty}|${mode}`] ?? [];
+  leaderboard(scope, { size, difficulty, mode }, guestId, limit = 10) {
+    const board = this.boards[`${scope}|${size}|${difficulty}|${mode}`] ?? [];
     return board
-      .map((e, i) => ({ rank: i + 1, name: e.name, ms: e.ms, steps: e.steps, you: e.id === guestId }))
+      .map((e, i) => ({ rank: i + 1, name: e.name, ms: e.ms, steps: e.steps, score: e.score, you: e.id === guestId }))
       .filter((row) => row.rank <= limit || row.you);
   }
 

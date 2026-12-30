@@ -1,6 +1,6 @@
 # Sudoku Sprint
 
-6x6 Sudoku in the browser: single player, daily challenge, and races in rooms of 2 to 8.
+6x6 and 9x9 Sudoku in the browser: single player, daily challenge, and races in rooms of 2 to 8.
 
 ## Run
 
@@ -15,16 +15,18 @@ A friend on the same Wi-Fi can open `http://<your-mac-ip>:3300`.
 
 ## Rules
 
-- Boxes are 2 rows by 3 columns. Every puzzle has exactly one solution.
-- Levels: easy starts with about 22 numbers, medium 16, hard 10 to 12.
-- **Timed:** countdown of 3 / 5 / 8 minutes. Fastest solve wins.
-- **Steps:** fewest entries wins, time breaks ties. Each number placed, changed or erased is a step;
-  pencil notes are free. 20 minute cap.
+- Boxes are 2 rows by 3 columns on 6x6, 3 by 3 on 9x9. Every puzzle has exactly one solution.
+- Levels, by numbers given at the start: about 22 / 16 / 10-12 on 6x6, and 40 / 32 / 26 on 9x9.
+- **Timed:** countdown of 3 / 5 / 8 minutes on 6x6, 10 / 15 / 25 on 9x9. Fastest solve wins.
+- **Steps:** fewest entries wins, time breaks ties. Each number placed, changed or erased (undo too)
+  is a step; pencil notes are free. Cap of 20 minutes, or 45 on 9x9.
+- **Time + Steps:** 5 minutes. Highest score wins, out of 1000:
+  500 x (share of time left) + 500 x (empty cells / steps used).
 - Clashing numbers are shown in red. Being wrong without a clash is not revealed.
-- **Daily:** one puzzle per level per day (India time; set `DAILY_TIMEZONE` to change).
-  Only your first try at each level is ranked.
-- **Rooms:** the host picks level and mode. Others see how many cells you have filled, not your numbers.
-- Leaderboards keep each player's best, per level and mode, all-time and per day.
+- **Daily:** one puzzle per size and level per day (India time; set `DAILY_TIMEZONE` to change).
+  Only your first try at each size and level is ranked.
+- **Rooms:** the host picks size, level and mode, and can copy an invite link. Others see how many cells you have filled, not your numbers.
+- Leaderboards keep each player's best, per size, level and mode, all-time and per day.
 
 Players are guests identified by a token in the browser, so clearing site data makes a new player.
 That also allows a second ranked try at the daily; add sign-in if that matters.

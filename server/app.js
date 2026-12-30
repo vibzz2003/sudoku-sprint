@@ -2,8 +2,8 @@ import { createServer } from 'node:http';
 import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
-import { generate, seeded, DIFFICULTIES } from './puzzle.js';
-import { Attempt, LIMITS, MODES } from './game.js';
+import { generate, seeded, DIFFICULTIES, SIZES } from './puzzle.js';
+import { Attempt, limitMs, MODES } from './game.js';
 import { Room, MAX_PLAYERS } from './room.js';
 import { Store } from './store.js';
 
@@ -45,8 +45,23 @@ export function createApp({
   const today = () => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
 
   // Everyone gets the same puzzle for a date; the secret stops it being worked out early.
-  const dailyPuzzle = (date, difficulty) =>
-    generate(difficulty, seeded(createHmac('sha256', secret).update(`daily|${date}|${difficulty}`).digest('hex')));
+  const dailyCache = new Map();
+  const dailyPuzzle = (date, size, difficulty) => {
+    const key = `daily|${date}|${size}|${difficulty}`;
+    if (!dailyCache.has(key)) {
+      if (dailyCache.size > 50) dailyCache.clear();
+      const seed = createHmac('sha256', secret).update(key).digest('hex');
+      dailyCache.set(key, generate(size, difficulty, seeded(seed)));
+    }
+    return dailyCache.get(key);
+  };
+
+  // Which board a request is about, with anything unknown replaced by the default.
+  const settings = (msg) => ({
+    size: SIZES.includes(msg.size) ? msg.size : 6,
+    difficulty: DIFFICULTIES.includes(msg.difficulty) ? msg.difficulty : 'easy',
+    mode: MODES.includes(msg.mode) ? msg.mode : 'timed'
+  });
 
   const roomOf = (guestId) => [...rooms.values()].find((r) => r.members.has(guestId)) ?? null;
 
@@ -58,21 +73,21 @@ export function createApp({
     return code;
   };
 
-  const roomOptions = (difficulty, mode) => ({
-    difficulty,
-    mode,
+  const roomOptions = (msg) => ({
+    ...settings(msg),
     countdownMs,
     graceMs,
     onSolved: (room, m, a) =>
-      store.record('all', room.difficulty, room.mode, { id: m.id, name: m.name, ms: a.ms, steps: a.steps, at: Date.now() }),
+      store.record('all', room, { id: m.id, name: m.name, ms: a.ms, steps: a.steps, score: a.score, at: Date.now() }),
     onEmpty: (room) => rooms.delete(room.code)
   });
 
-  const boardMessage = (guestId, scope, difficulty, mode) => ({
+  const boardMessage = (guestId, scope, { size, difficulty, mode }) => ({
     scope,
+    size,
     difficulty,
     mode,
-    rows: store.leaderboard(scope, difficulty, mode, guestId)
+    rows: store.leaderboard(scope, { size, difficulty, mode }, guestId)
   });
 
   const soloGame = (s) => ({
@@ -80,6 +95,7 @@ export function createApp({
     kind: s.kind,
     date: s.date,
     ranked: s.ranked,
+    size: s.size,
     difficulty: s.difficulty,
     mode: s.mode,
     givens: s.attempt.puzzle.givens,
@@ -88,7 +104,7 @@ export function createApp({
     status: s.attempt.status,
     startsInMs: 0,
     elapsedMs: Date.now() - s.attempt.startAt,
-    limitMs: LIMITS[s.mode][s.difficulty]
+    limitMs: limitMs(s.mode, s.size, s.difficulty)
   });
 
   function endSolo(guestId, status) {
@@ -100,9 +116,9 @@ export function createApp({
     a.end(status);
     const scope = s.kind === 'daily' ? s.date : 'all';
     if (a.status === 'solved' && s.ranked) {
-      const entry = { id: guestId, name: s.name, ms: a.ms, steps: a.steps, at: Date.now() };
-      store.record('all', s.difficulty, s.mode, entry);
-      if (s.kind === 'daily') store.record(s.date, s.difficulty, s.mode, entry);
+      const entry = { id: guestId, name: s.name, ms: a.ms, steps: a.steps, score: a.score, at: Date.now() };
+      store.record('all', s, entry);
+      if (s.kind === 'daily') store.record(s.date, s, entry);
     }
     if (a.status === 'quit') return;
     s.send({
@@ -112,21 +128,22 @@ export function createApp({
       ranked: s.ranked,
       ms: a.ms,
       steps: a.steps,
-      board: boardMessage(guestId, scope, s.difficulty, s.mode)
+      score: a.score,
+      board: boardMessage(guestId, scope, s)
     });
   }
 
   function startSolo(guest, msg, send) {
     const kind = msg.kind === 'daily' ? 'daily' : 'solo';
-    const difficulty = Object.hasOwn(DIFFICULTIES, msg.difficulty) ? msg.difficulty : 'easy';
-    const mode = MODES.includes(msg.mode) ? msg.mode : 'timed';
+    const { size, difficulty, mode } = settings(msg);
     endSolo(guest.id, 'quit');
     const date = kind === 'daily' ? today() : null;
     // Only the first try at a daily puzzle is ranked, since replays already know the answers.
-    const ranked = kind === 'solo' || store.claimDaily(date, difficulty, guest.id);
-    const puzzle = kind === 'daily' ? dailyPuzzle(date, difficulty) : generate(difficulty);
-    const s = { kind, date, ranked, difficulty, mode, name: guest.name, send, attempt: new Attempt(puzzle, Date.now()) };
-    s.timer = setTimeout(() => endSolo(guest.id, 'timeout'), LIMITS[mode][difficulty]);
+    const ranked = kind === 'solo' || store.claimDaily(date, { size, difficulty }, guest.id);
+    const puzzle = kind === 'daily' ? dailyPuzzle(date, size, difficulty) : generate(size, difficulty);
+    const attempt = new Attempt(puzzle, Date.now(), mode);
+    const s = { kind, date, ranked, size, difficulty, mode, name: guest.name, send, attempt };
+    s.timer = setTimeout(() => endSolo(guest.id, 'timeout'), limitMs(mode, size, difficulty));
     solos.set(guest.id, s);
     send(soloGame(s));
   }
@@ -220,7 +237,7 @@ export function createApp({
           room?.leave(guest.id);
           endSolo(guest.id, 'quit');
           guest.name = cleanName(msg.name);
-          const created = new Room(newCode(), roomOptions(msg.difficulty, msg.mode));
+          const created = new Room(newCode(), roomOptions(msg));
           rooms.set(created.code, created);
           created.join(guest, send);
           break;
@@ -237,7 +254,7 @@ export function createApp({
           break;
         }
         case 'config':
-          room?.configure(guest.id, msg.difficulty, msg.mode);
+          room?.configure(guest.id, msg);
           break;
         case 'start': {
           const problem = room?.start(guest.id);
@@ -262,9 +279,8 @@ export function createApp({
           send({ type: 'home' });
           break;
         case 'board': {
-          if (!Object.hasOwn(DIFFICULTIES, msg.difficulty) || !MODES.includes(msg.mode)) return;
           const scope = msg.scope === 'daily' ? today() : 'all';
-          send({ type: 'board', ...boardMessage(guest.id, scope, msg.difficulty, msg.mode) });
+          send({ type: 'board', ...boardMessage(guest.id, scope, settings(msg)) });
           break;
         }
       }
